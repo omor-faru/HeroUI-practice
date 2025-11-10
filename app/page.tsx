@@ -1,47 +1,80 @@
-"use client"
-import { motion } from "framer-motion"
-import { Button } from "@heroui/react"
-import Navbar from "./components/Navbar"
+'use client'
 
+import { useState, useEffect } from 'react'
+import Navbar from './components/Navbar'
+import ProductGrid from './components/ProductGrid'
+import HeroSection from './components/HeroSection'
+import CartDrawer from './components/CartDrawer'
+import Footer from './components/Footer'
+import LoginPage from './login/Page'
+import { user } from '@heroui/react'
+
+
+
+interface Product {
+  id: number;
+  title: string;
+  price: number;
+  images: string[];
+  description: string;
+  qty?: number;
+}
 
 export default function Home() {
+  const [products, setProducts] = useState<Product[]>([])
+  const [cart, setCart] = useState<Product[]>([])
+  const [cartOpen, setCartOpen] = useState(false)
+  
+
+  useEffect(() => {
+    fetch('https://dummyjson.com/products?limit=100')
+      .then(res => res.json())
+      .then(data => setProducts(data.products))
+      .catch(err => console.error(err))
+  }, [])
+
+  const handleAdd = (product: Product) => {
+    if (!user) {
+      alert('Please login to add products to cart.')
+      return
+    }
+    setCart(prev => {
+      const exists = prev.find(p => p.id === product.id)
+      if (exists) return prev.map(p => p.id === product.id ? { ...p, qty: (p.qty || 1) + 1 } : p)
+      return [...prev, { ...product, qty: 1 }]
+    })
+  }
+
+  const handleUpdate = (id: number, qty: number) => {
+    if (qty <= 0) return handleRemove(id);
+    setCart(prev => prev.map(p => p.id === id ? { ...p, qty } : p))
+  }
+
+  const handleRemove = (id: number) => {
+    setCart(prev => prev.filter(p => p.id !== id))
+  }
+
+  const heroProduct = products[0]
+
   return (
-    <>
-      <Navbar />
-      <main className="flex flex-col items-center justify-center min-h-screen text-center px-6 pt-24 bg-[#171d32]">
-      
-        <motion.div
-          // whileHover={{ scale: 1.05 }}
-          // whileTap={{ scale: 0.98 }}
-          initial={{ opacity: 0, y: 40 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.8, ease: "easeOut" }}
-          className="space-y-6 "
-        >
-          <h1 className="text-5xl md:text-6xl font-bold mb-4 ">
-            Welcome to <span className="text-blue-500">HeroUI</span> 
-          </h1>
-
-          <motion.p
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2, duration: 0.8 }}
-            className="text-lg md:text-xl text-amber-50 font-semibold mb-8 max-w-2xl"
-          >
-            Build elegant, fast, and responsive UIs effortlessly with HeroUI and Next.js.
-          </motion.p>
-
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4, duration: 0.8 }}
-          >
-            <Button color="primary" size="lg" className="text-lg px-8 py-6 text-blue-300">
-              Get Started
-            </Button>
-          </motion.div>
-        </motion.div>
-      </main>
-    </>
+    <main className="pt-20">
+      <Navbar onCartOpen={() => setCartOpen(true)} />
+      {!user ? (
+        <LoginPage />
+      ) : (
+        <>
+          <HeroSection product={heroProduct} />
+          <ProductGrid products={products} onAdd={handleAdd} />
+          <CartDrawer
+            open={cartOpen}
+            items={cart as any}
+            onClose={() => setCartOpen(false)}
+            onUpdate={handleUpdate}
+            onRemove={handleRemove}
+          />
+          <Footer />
+        </>
+      )}
+    </main>
   )
 }
